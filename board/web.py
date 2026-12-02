@@ -17,6 +17,8 @@ from catalog.benches import BENCH_SCHEMA, register_bench
 from catalog.forms import handle_board_type, render_catalog_page
 from catalog.revisions import REVISION_SCHEMA, list_revisions, register_revision
 from catalog.terminals import BusinessError
+from isolation.storage import ISOLATION_SCHEMAS
+from isolation import web as isolation_web
 from lesson.drafts import DRAFT_SCHEMA, save_draft
 from lesson.forms import handle_instruction_issue, handle_preview, render_instruction_page
 from lesson.issue import INSTRUCTION_SCHEMA, issue_instruction
@@ -28,8 +30,10 @@ from signoff.issue import CERTIFICATE_SCHEMA
 _ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = _ROOT / 'samples' / 'classroom.json'
 _SCHEMAS = (REVISION_SCHEMA, BENCH_SCHEMA, DRAFT_SCHEMA, INSTRUCTION_SCHEMA, BOARD_SCHEMA,
-            WIRE_RECEIPT_SCHEMA, ACTUAL_EDGE_SCHEMA, ATTEMPT_SCHEMA, OCCUPANCY_SCHEMA, CERTIFICATE_SCHEMA)
-_NAV = (('/catalog', '板型与台位'), ('/lesson', '施工单'), ('/boards', '接线台'), ('/handover', '班末交接'))
+            WIRE_RECEIPT_SCHEMA, ACTUAL_EDGE_SCHEMA, ATTEMPT_SCHEMA, OCCUPANCY_SCHEMA, CERTIFICATE_SCHEMA,
+            *ISOLATION_SCHEMAS)
+_NAV = (('/catalog', '板型与台位'), ('/lesson', '施工单'), ('/boards', '接线台'),
+        ('/isolation', '双板联练'), ('/handover', '班末交接'))
 
 
 def initialize_demo(db, sample_path=SAMPLE_PATH):
@@ -49,10 +53,15 @@ def initialize_demo(db, sample_path=SAMPLE_PATH):
         return 'created'
 
 
-def _get(db, route, query):
+def _get(db, route, query, desk=None):
+    isolation_page = isolation_web.handle_get(db, route, query, desk=desk)
+    if isolation_page is not None:
+        return isolation_page
     match route:
         case ():
-            body = '<p>登记教具、冻结施工单，再从接线台办理实接与验通。下课后可按原号复领。</p>'
+            body = ('<p>登记教具、冻结施工单，再从接线台办理实接与验通。下课后可按原号复领。</p>'
+                    '<p>双板隔离联练（教师开单、左右桌独立库载件实办、点收交班）请进入 '
+                    + link('/isolation', '双板联练') + '。</p>')
             return Page('桥湾修理课验通台', body, {'pages': dict(_NAV)})
         case ('catalog',):
             return render_catalog_page(db)
@@ -82,7 +91,10 @@ def _get(db, route, query):
     raise BusinessError(404, '查无办理页面。')
 
 
-def _post(db, route, values):
+def _post(db, route, values, desk=None):
+    isolation_page = isolation_web.handle_post(db, route, values, desk=desk)
+    if isolation_page is not None:
+        return isolation_page
     match route:
         case ('catalog', 'revisions'):
             return handle_board_type(db, 'revision', values)
@@ -105,7 +117,10 @@ def _post(db, route, values):
     raise BusinessError(404, '查无办理入口。')
 
 
-def _recover(db, route, values):
+def _recover(db, route, values, desk=None):
+    isolation_page = isolation_web.handle_recover(db, route, values, desk=desk)
+    if isolation_page is not None:
+        return isolation_page
     match route:
         case ('catalog', 'revisions'):
             return render_catalog_page(db, values=values)
@@ -189,10 +204,10 @@ class LessonRequestHandler(BaseHTTPRequestHandler):
                 if writing:
                     values = self._body()
                     with write_transaction(db):
-                        page = _post(db, route, values)
+                        page = _post(db, route, values, getattr(self.server, 'desk', None))
                 else:
                     with read_transaction(db):
-                        page = _get(db, route, _parameters(query))
+                        page = _get(db, route, _parameters(query), getattr(self.server, 'desk', None))
             except BusinessError as error:
                 page = self._error_page(db, error, route, values, writing)
         if 'application/json' in self.headers.get('Accept', ''):
@@ -208,7 +223,7 @@ class LessonRequestHandler(BaseHTTPRequestHandler):
         if writing:
             try:
                 with read_transaction(db):
-                    current = _recover(db, route, values)
+                    current = _recover(db, route, values, getattr(self.server, 'desk', None))
             except BusinessError:
                 pass
         message = f'<p class="error" role="alert">{h(error)}</p>'
@@ -232,12 +247,15 @@ class LessonRequestHandler(BaseHTTPRequestHandler):
             super().log_message(format, *args)
 
 
-def make_server(database, host='127.0.0.1', port=8000, *, demo=False, log_requests=False):
+def make_server(database, host='127.0.0.1', port=8000, *, demo=False, log_requests=False, desk=None):
+    if desk is not None and desk not in ('left', 'right'):
+        raise ValueError('desk 只能是 left 或 right')
     with closing(open_database(database)) as db:
         ensure_schema(db, _SCHEMAS)
         seed_state = initialize_demo(db) if demo else None
     server = ThreadingHTTPServer((host, port), LessonRequestHandler)
     server.database = database
+    server.desk = desk
     server.seed_state = seed_state
     server.log_requests = log_requests
     return server
@@ -248,15 +266,19 @@ def main():
     parser.add_argument('--db', default='classroom.sqlite3', type=Path)
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', default=8000, type=int)
+    parser.add_argument('--desk', choices=('left', 'right'), default=None,
+                        help='固定桌位：left 或 right；省略时为教师台库')
     parser.add_argument('--demo', action='store_true', help='为新库显式初始化演示数据')
     options = parser.parse_args()
-    with make_server(options.db, options.host, options.port, demo=options.demo, log_requests=True) as server:
+    with make_server(options.db, options.host, options.port, demo=options.demo,
+                     log_requests=True, desk=options.desk) as server:
         messages = {'created': '已初始化演示库。', 'existing': '已打开原演示库。',
                     'skipped': '已有课堂数据，跳过演示初始化。'}
         if server.seed_state:
             print(messages[server.seed_state], flush=True)
         host, port = server.server_address
-        print(f'课堂入口 http://{host}:{port}', flush=True)
+        role = f'（{options.desk} 桌端库）' if options.desk else '（教师台）'
+        print(f'课堂入口{role} http://{host}:{port}', flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

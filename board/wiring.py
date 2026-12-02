@@ -5,6 +5,7 @@ from board.storage import public_id, record_id
 from catalog.edge_rules import require_allowed_edge
 from catalog.revisions import get_revision
 from catalog.terminals import BusinessError, build_terminal_index
+from isolation.holds import require_board_not_isolation_held
 
 ACTUAL_EDGE_SCHEMA = '''
 CREATE TABLE IF NOT EXISTS actual_edges (
@@ -24,6 +25,7 @@ def get_actual_edges(db, board_id):
 def apply_wire_event(db, board_id, action, pair):
     if action not in ('connect', 'disconnect'):
         raise BusinessError(422, '请选择实际接入或实际拆除。')
+    require_board_not_isolation_held(db, board_id)
     binding = get_board_binding(db, board_id)
     require_board_idle(db, board_id)
     definition = get_revision(db, binding['model'], binding['revision'])

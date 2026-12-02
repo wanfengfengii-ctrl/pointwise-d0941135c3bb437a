@@ -5,6 +5,7 @@ from board.occupancy import claim_board, release_board, require_board_idle
 from board.storage import public_id, record_id
 from board.wiring import get_actual_edges
 from catalog.terminals import BusinessError
+from isolation.holds import require_board_not_isolation_held
 from measurement.expectations import expected_continuity
 from measurement.pairs import require_instruction_pair
 
@@ -37,6 +38,7 @@ def get_attempt(db, number):
 
 def start_attempt(db, board_id, pair):
     binding = get_board_binding(db, board_id)
+    require_board_not_isolation_held(db, board_id)
     require_board_idle(db, board_id)
     pair = require_instruction_pair(db, board_id, pair)
     opening_edges = get_actual_edges(db, board_id)

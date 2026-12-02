@@ -36,3 +36,26 @@ dt { font-weight: 600; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .error { border-inline-start: .3rem solid #9c3925; padding: .65rem .8rem; background: #fcece7; color: #6d291b; }
 :target { background: #ffedaa; }
+.json-box {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .82rem;
+  line-height: 1.45;
+  min-height: 7em;
+  background: #fbfdfa;
+}
+.muted { color: #4c6158; font-size: .92rem; }
+.badge {
+  display: inline-block;
+  padding: .1rem .55rem;
+  border-radius: 999px;
+  font-size: .85rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.badge.ok { color: #164735; background: #dcefe4; }
+.badge.no { color: #8a2c1c; background: #f9ded6; }
+.badge.warn { color: #8a5a12; background: #f7ead0; }
+details { margin: .6rem 0; }
+details summary { cursor: pointer; font-weight: 600; }

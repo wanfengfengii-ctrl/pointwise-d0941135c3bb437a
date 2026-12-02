@@ -21,12 +21,14 @@ def link(path, label):
     return f'<a href="{h(path)}">{h(label)}</a>'
 
 
-def field(name, label, value='', *, required=True, multiline=False):
+def field(name, label, value='', *, required=True, multiline=False, placeholder=''):
     needed = ' required' if required else ''
+    placeholder_attr = f' placeholder="{h(placeholder)}"' if placeholder else ''
     if multiline:
-        control = f'<textarea name="{h(name)}" rows="4"{needed}>{h(value)}</textarea>'
+        control = f'<textarea name="{h(name)}" rows="4"{needed}{placeholder_attr}>{h(value)}</textarea>'
     else:
-        control = f'<input name="{h(name)}" value="{h(value)}"{needed}>'
+        control = (f'<input name="{h(name)}" value="{h(value)}"{needed}{placeholder_attr}>'
+                   )
     return f'<label>{h(label)}{control}</label>'
 
 
