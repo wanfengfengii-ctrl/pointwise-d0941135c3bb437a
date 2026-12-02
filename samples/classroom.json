@@ -1,0 +1,21 @@
+{
+  "revision": {
+    "model": "Bridge",
+    "revision": "1",
+    "terminals": ["A", "B", "C", "D", "E"],
+    "allowed_edges": [["A", "B"], ["B", "C"], ["C", "D"], ["B", "E"], ["E", "C"]]
+  },
+  "benches": ["T01", "T02"],
+  "draft": {
+    "class_name": "周六通断课",
+    "plan_edges": [["A", "B"], ["B", "C"]],
+    "measurement_pairs": [["A", "C"], ["A", "D"], ["A", "E"], ["C", "D"]]
+  },
+  "actions": [
+    {"path": "/boards/load", "fields": {"bench_id": "T01", "board_id": "P01", "instruction_id": "I-1"}},
+    {"path": "/boards/P01/wire", "fields": {"action": "connect", "a": "A", "b": "B"}},
+    {"path": "/boards/P01/measure", "fields": {"pair": "A C"}},
+    {"path": "/attempts/M-1/finish", "fields": {"reading": "0"}},
+    {"path": "/attempts/M-1/sign", "fields": {}}
+  ]
+}

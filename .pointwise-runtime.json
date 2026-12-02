@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "kind": "web",
+  "setup": [],
+  "start": ["python3", "-B", "-m", "board.web", "--host", "${POINTWISE_HOST}", "--port", "${POINTWISE_PORT}", "--demo"],
+  "readiness_path": "/",
+  "verify": ["python3", "-B", "check_project.py"],
+  "demo": ["python3", "-B", "rehearse.py"]
+}
